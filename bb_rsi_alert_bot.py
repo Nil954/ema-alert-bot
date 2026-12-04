@@ -1,7 +1,8 @@
 """
 bb_rsi_alert_bot.py
 
-Bollinger Band + RSI alert bot for BTCUSDT and SOLUSDT on the 5-minute timeframe.
+Bollinger Band + RSI alert bot for BTCUSDT, SOLUSDT and XAUUSDT (gold) on the
+5-minute timeframe.
 Replaces the earlier EMA-touch alert bot entirely.
 
 ENTRY LOGIC (per closed 5m candle):
@@ -44,7 +45,16 @@ import requests
 # Config
 # ---------------------------------------------------------------------------
 
-SYMBOLS = ["BTCUSDT", "SOLUSDT"]
+SYMBOLS = ["BTCUSDT", "SOLUSDT", "XAUUSDT"]
+
+# Symbols that only exist on Binance USD-M Futures (not spot).
+# XAUUSDT is Binance's gold perpetual contract.
+FUTURES_SYMBOLS = {"XAUUSDT"}
+
+# If the futures API is unreachable (e.g. Binance geo-blocks the GitHub
+# Actions server with HTTP 451/403), fall back to a spot pair that tracks
+# the same asset. PAXGUSDT = PAX Gold, a token backed 1:1 by gold.
+SPOT_FALLBACK = {"XAUUSDT": "PAXGUSDT"}
 INTERVAL = "5m"
 KLINES_LIMIT = 100  # enough history for BB(20) and RSI(14) to be stable
 
@@ -59,6 +69,7 @@ RSI_OVERBOUGHT = 70
 REALERT_WINDOW_SECONDS = 30 * 60  # 30 minutes
 
 BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
+BINANCE_FUTURES_KLINES_URL = "https://fapi.binance.com/fapi/v1/klines"
 
 STATE_FILE = Path(__file__).resolve().parent / "state.json"
 
@@ -80,9 +91,35 @@ DEFAULT_SIDE_STATE = {"state": STATE_WATCHING, "last_alert_time": None}
 # ---------------------------------------------------------------------------
 
 def fetch_klines(symbol: str, interval: str = INTERVAL, limit: int = KLINES_LIMIT):
-    """Fetch closed candles from Binance spot data API."""
+    """Fetch closed candles for a symbol.
+
+    Returns (candles, source_label). Spot symbols come from the Binance spot
+    data API. Futures-only symbols (XAUUSDT) come from Binance USD-M Futures,
+    falling back to a spot proxy pair if the futures API can't be reached.
+    """
+    if symbol not in FUTURES_SYMBOLS:
+        return _fetch_raw(BINANCE_KLINES_URL, symbol, interval, limit), f"Binance Spot {symbol}"
+
+    try:
+        return (
+            _fetch_raw(BINANCE_FUTURES_KLINES_URL, symbol, interval, limit),
+            f"Binance Futures {symbol}",
+        )
+    except Exception as exc:  # noqa: BLE001
+        fallback = SPOT_FALLBACK.get(symbol)
+        if not fallback:
+            raise
+        print(f"[{symbol}] Futures API failed ({exc}); using spot {fallback} instead.")
+        return (
+            _fetch_raw(BINANCE_KLINES_URL, fallback, interval, limit),
+            f"Binance Spot {fallback} (fallback for {symbol})",
+        )
+
+
+def _fetch_raw(url: str, symbol: str, interval: str, limit: int):
+    """Fetch closed candles from one Binance klines endpoint."""
     params = {"symbol": symbol, "interval": interval, "limit": limit}
-    resp = requests.get(BINANCE_KLINES_URL, params=params, timeout=15)
+    resp = requests.get(url, params=params, timeout=15)
     resp.raise_for_status()
     raw = resp.json()
 
@@ -207,7 +244,8 @@ def send_email(subject: str, body: str):
         server.sendmail(GMAIL_ADDRESS, RECIPIENT_EMAIL, msg.as_string())
 
 
-def build_email_body(symbol, side, candle, rsi_value, bb_lower, bb_basis, bb_upper, alert_kind):
+def build_email_body(symbol, side, candle, rsi_value, bb_lower, bb_basis, bb_upper, alert_kind,
+                     source=""):
     close_time = datetime.fromtimestamp(candle["close_time"] / 1000, tz=timezone.utc)
     direction = "BUY" if side == "buy" else "SELL"
     band_label = "Lower Band" if side == "buy" else "Upper Band"
@@ -225,6 +263,8 @@ def build_email_body(symbol, side, candle, rsi_value, bb_lower, bb_basis, bb_upp
         f"BB Basis (SMA20): {bb_basis:.2f}",
         f"Alert Type: {alert_kind}",
     ]
+    if source:
+        lines.append(f"Data Source: {source}")
     return "\n".join(lines)
 
 
@@ -233,7 +273,7 @@ def build_email_body(symbol, side, candle, rsi_value, bb_lower, bb_basis, bb_upp
 # ---------------------------------------------------------------------------
 
 def evaluate_symbol(symbol, state):
-    candles = fetch_klines(symbol)
+    candles, source = fetch_klines(symbol)
     if len(candles) < max(BB_LENGTH, RSI_LENGTH) + 2:
         print(f"[{symbol}] Not enough candles yet, skipping.")
         return
@@ -274,6 +314,7 @@ def evaluate_symbol(symbol, state):
         rsi_extreme=buy_rsi_extreme,
         rsi_reset=buy_rsi_reset,
         now=now,
+        source=source,
     )
 
     _process_side(
@@ -289,18 +330,20 @@ def evaluate_symbol(symbol, state):
         rsi_extreme=sell_rsi_extreme,
         rsi_reset=sell_rsi_reset,
         now=now,
+        source=source,
     )
 
 
 def _process_side(symbol, side, state, candle, rsi_value, bb_lower, bb_basis, bb_upper,
-                   bb_touch, rsi_extreme, rsi_reset, now):
+                   bb_touch, rsi_extreme, rsi_reset, now, source=""):
     side_state = get_side_state(state, symbol, side)
     current = side_state["state"]
     last_alert_time = side_state["last_alert_time"]
 
     def fire(alert_kind):
-        subject = "Trade Alert"
-        body = build_email_body(symbol, side, candle, rsi_value, bb_lower, bb_basis, bb_upper, alert_kind)
+        subject = f"Trade Alert - {symbol} {side.upper()}"
+        body = build_email_body(symbol, side, candle, rsi_value, bb_lower, bb_basis, bb_upper,
+                                alert_kind, source)
         send_email(subject, body)
         side_state["last_alert_time"] = now
         side_state["state"] = STATE_COOLDOWN
