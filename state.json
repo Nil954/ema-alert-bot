@@ -18,5 +18,15 @@
       "state": "watching",
       "last_alert_time": 1796333140.8234327
     }
+  },
+  "XAUUSDT": {
+    "buy": {
+      "state": "watching",
+      "last_alert_time": null
+    },
+    "sell": {
+      "state": "watching",
+      "last_alert_time": null
+    }
   }
 }
