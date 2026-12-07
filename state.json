@@ -25,7 +25,7 @@
       "last_alert_time": 1796607649.372744
     },
     "sell": {
-      "state": "cooldown",
+      "state": "rearmed",
       "last_alert_time": 1796675138.9592116
     }
   }
