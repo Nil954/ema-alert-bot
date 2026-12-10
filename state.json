@@ -21,8 +21,8 @@
   },
   "XAUUSDT": {
     "buy": {
-      "state": "watching",
-      "last_alert_time": 1796866847.4534872
+      "state": "cooldown",
+      "last_alert_time": 1796890249.089854
     },
     "sell": {
       "state": "rearmed",
