@@ -1,8 +1,8 @@
 {
   "BTCUSDT": {
     "buy": {
-      "state": "watching",
-      "last_alert_time": 1797117344.9817712
+      "state": "cooldown",
+      "last_alert_time": 1797152476.971111
     },
     "sell": {
       "state": "rearmed",
