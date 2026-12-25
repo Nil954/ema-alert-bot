@@ -11,8 +11,8 @@
   },
   "SOLUSDT": {
     "buy": {
-      "state": "rearmed",
-      "last_alert_time": 1798210252.5477285
+      "state": "cooldown",
+      "last_alert_time": 1798210885.7889507
     },
     "sell": {
       "state": "rearmed",
