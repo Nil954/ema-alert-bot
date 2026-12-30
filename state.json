@@ -15,8 +15,8 @@
       "last_alert_time": 1798542957.8804758
     },
     "sell": {
-      "state": "watching",
-      "last_alert_time": 1798608053.7665298
+      "state": "cooldown",
+      "last_alert_time": 1798620055.4026318
     }
   },
   "XAUUSDT": {
