@@ -25,8 +25,8 @@
       "last_alert_time": 1798647354.2805204
     },
     "sell": {
-      "state": "watching",
-      "last_alert_time": 1798685156.8607888
+      "state": "cooldown",
+      "last_alert_time": 1798725050.3347707
     }
   }
 }
