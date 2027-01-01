@@ -1,7 +1,7 @@
 {
   "BTCUSDT": {
     "buy": {
-      "state": "cooldown",
+      "state": "rearmed",
       "last_alert_time": 1798837845.9487085
     },
     "sell": {
@@ -21,7 +21,7 @@
   },
   "XAUUSDT": {
     "buy": {
-      "state": "cooldown",
+      "state": "rearmed",
       "last_alert_time": 1798838445.1962378
     },
     "sell": {
