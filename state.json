@@ -5,8 +5,8 @@
       "last_alert_time": 1798869045.5422983
     },
     "sell": {
-      "state": "rearmed",
-      "last_alert_time": 1798794645.0270839
+      "state": "cooldown",
+      "last_alert_time": 1798885863.3961203
     }
   },
   "SOLUSDT": {
